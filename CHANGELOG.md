@@ -1,110 +1,287 @@
 # 变更记录 (Changelog)
 
-本文件记录本仓库的所有重要变更。
+本文件逐条记录对仓库文件做的**每一次修改**：动了哪个文件、哪几行、
+改动前是什么、改动后是什么、为什么改、验证了没有。
 
-**维护约定**
-- 最新的改动追加到 `[未发布]` 一节的**顶部**；发布/提交后移入对应日期小节。
-- 日期格式 `YYYY-MM-DD`。
-- 分类标签：`新增` / `变更` / `修复` / `移除` / `整理` / `文档`。
-- 涉及实验结果的改动，请注明对应的运行批次时间戳（如 `20260604_121443`），
-  以便和 `code/output/*/results/model_stats.csv` 里的记录对应。
-- 改动了路径、目录结构或配置的，请写清楚**改动前**和**改动后**，便于回溯。
+## 维护约定
+
+- 每次工作会话开一个 `## 会话 YYYY-MM-DD` 小节。
+- 会话内按**实际操作顺序**编号，每条包含：`文件` / `位置` / `改动前` / `改动后` / `原因`。
+- 文件的移动、删除、新建同样算一次修改，照样编号记录。
+- 行号以**改动后**的文件为准，同时标注改动前的行号。
+- git 操作（commit / 分支 / push）单列在会话末尾，**不和文件修改混在一起**。
+- 验证了什么、**没验证什么**，如实写下来。
+- 涉及实验结果的，注明运行批次时间戳（如 `20260604_121443`），
+  以便和 `code/output/*/results/model_stats.csv` 对应。
 
 ---
 
-## [未发布]
+## 会话 2026-09-16
 
-### 2026-09-16
+**背景**：仓库里同时存在两个 `output/` 目录（根目录 96 文件 / 157 MB，
+`code/output/` 503 文件 / 369 MB），需要合并为一个；合并后修复因此断裂的路径引用。
 
-#### 整理 — 合并 output 目录
+### 文件修改
 
-**问题**：仓库里同时存在两个 `output/` 目录，容易混淆。
+#### [1] 移动 `cfc_ncp_architecture.png`
 
-| | 改动前 | 文件数 | 体积 |
-|---|---|---:|---:|
-| 根目录 | `output/` | 96 | 157 MB |
-| code 下 | `code/output/` | 503 | 369 MB |
+- **文件**：`output/exp_superdiagnostic/results/plots/cfc_ncp_architecture.png`
+- **改动前**：位于根 `output/` 下，是该目录里**唯一**的文件
+- **改动后**：`code/output/exp_superdiagnostic/results/plots/cfc_ncp_architecture.png`
+- **原因**：两个 output 树合并时唯一的目录同名碰撞点。目标目录原本没有同名文件，
+  移动前已用 `test ! -e` 断言过，未覆盖任何内容。
+- **备注**：它与仓库根目录的同名文件 `cfc_ncp_architecture.png` 是**两张不同的图**
+  （1,562,856 字节 vs 606,703 字节，md5 分别为 `e8ef5993…` 和 `e562d380…`），两张都保留。
 
-根目录的那个是 5 月 4–15 日的早期实验，早已被 `code/output/` 取代；
-三个主力脚本用的是 `OUTPUTFOLDER = "./output/"`（从 `code/` 启动），
-实际写入的一直是 `code/output/`。
+#### [2] 移动 6 个早期实验目录到 `legacy/`
 
-**改动后**：统一为 `code/output/`，根目录 `output/` 已移除。
+- **改动前** → **改动后**（均新建 `code/output/legacy/` 作为父目录）：
 
-```
-code/output/                     525M
-├── exp_superdiagnostic/          92M   论文用，23 个运行批次
-├── exp_subdiagnostic/           122M   论文用，11 个运行批次
-├── exp_rhythm/                   99M   论文用，9 个运行批次
-├── ablation/                     59M   E0_full / E1_no_stft / E2_no_attn / E3_no_mask
-└── legacy/                      155M   5 月 4–15 日早期实验，仅存档
-    ├── exp0/                     85M   （含 fastai_xresnet1d101 预训练权重）
-    ├── exp_ncp_superdiagnostic/  34M
-    ├── exp_superdiagnostic_test/ 33M
-    ├── exp_cfc_ncp/             3.3M
-    ├── results/                 120K
-    └── logs/                    8.0K
-```
+  | 改动前 | 改动后 | 体积 |
+  |---|---|---:|
+  | `output/exp0/` | `code/output/legacy/exp0/` | 85 MB |
+  | `output/exp_ncp_superdiagnostic/` | `code/output/legacy/exp_ncp_superdiagnostic/` | 34 MB |
+  | `output/exp_superdiagnostic_test/` | `code/output/legacy/exp_superdiagnostic_test/` | 33 MB |
+  | `output/exp_cfc_ncp/` | `code/output/legacy/exp_cfc_ncp/` | 3.3 MB |
+  | `output/results/` | `code/output/legacy/results/` | 120 KB |
+  | `output/logs/` | `code/output/legacy/logs/` | 8 KB |
 
-**校验**：迁移前后均为 **599 个文件 / 548,724,859 字节**，文件大小指纹 md5 一致，零丢失。
-git 将全部 74 个被跟踪文件识别为 `R`（rename），0 个删除+新增，历史完整保留。
+- **原因**：这些是 5 月 4–15 日的早期实验，已被 `exp_superdiagnostic` /
+  `exp_subdiagnostic` / `exp_rhythm` 完全取代，论文未使用。收进 `legacy/`
+  是为了和当前在用的结果区分开，但不删除（`exp0` 里还存着 `fastai_xresnet1d101`
+  的预训练权重，见 [9]）。
+- **移动前对每个目标路径做了 `test ! -e` 断言**，任一存在即中止。
 
-**唯一的目录碰撞**：根 `output/exp_superdiagnostic/` 下只有一个
-`cfc_ncp_architecture.png`，已并入 `code/output/exp_superdiagnostic/results/plots/`
-（该目录原本无同名文件，未覆盖任何内容）。注意它与仓库根目录的同名文件
-`cfc_ncp_architecture.png` 是**两张不同的图**（1.5 MB vs 607 KB，md5 不同），均已保留。
+#### [3] 删除空的根 `output/` 目录
 
-#### 变更 — 统一输出路径写法
+- **改动前**：`output/` 及其残留的空目录树 `output/exp_superdiagnostic/results/plots/`
+- **改动后**：已移除
+- **原因**：[1][2] 搬空后只剩空目录壳。删除前确认 `find output -type f | wc -l` 为 0。
 
-上述迁移打断了 7 处指向旧的根 `output/` 的引用，全部修正。
-`.py` 文件一律改为基于 `__file__` 锚定，**从任何目录启动都解析到同一位置**。
+#### [4] `code/experiments/run_ncp_experiment.py`
 
-| 文件 | 改动前 | 改动后 |
-|---|---|---|
-| `code/experiments/run_ncp_experiment.py` | `'../../output/'` | `__file__` 锚定 → `code/output/` |
-| `code/experiments/test.py` | `'../../output/'` | 同上 |
-| `code/test_baseline.py` | `'../output/'` | 同上 |
-| `code/reproduce_results.py` | `'../output/'` | 同上 |
-| `code/utils/utils.py` | 两处默认参数 `folder='../output/'` | 新增模块级 `OUTPUT_DIR`（`__file__` 锚定） |
-| `code/models/fastai_model.py` | `'../output/exp0/models/'` | → `code/output/legacy/exp0/models/` |
-| `code/Finetuning-Example.ipynb` | `'../output/'` ×4 | 按 CWD=`code/` 校准，`exp0` 指向 `legacy/` |
+- **位置**：第 9–10 行 → 第 9–14 行
+- **改动前**：
+  ```python
+  datafolder   = '../../data/ptbxl/'
+  outputfolder = '../../output/'
+  ```
+- **改动后**：
+  ```python
+  _HERE        = os.path.dirname(os.path.abspath(__file__))        # code/experiments
+  _REPO        = os.path.abspath(os.path.join(_HERE, '..', '..'))  # 仓库根目录
 
-**注意事项**
-- 路径末尾的 `/` 必须保留：`SCP_Experiment` 和 `utils` 全程用字符串拼接。
-- `utils.load_dataset()` 靠 `path.split('/')[-2] == 'ptbxl'` 判断数据集类型，
-  所以 `datafolder` 必须以 `/` 结尾且倒数第二段是 `ptbxl`。
-- notebook 没有 `__file__`，仍是相对 CWD，按它所在的 `code/` 目录校准。
+  # 末尾斜杠必须保留：SCP_Experiment 和 utils 都用字符串拼接路径
+  datafolder   = os.path.join(_REPO, 'data', 'ptbxl') + '/'
+  outputfolder = os.path.join(_REPO, 'code', 'output') + '/'
+  ```
+- **原因**：`'../../output/'` 相对 CWD，从 `code/experiments/` 启动时指向根 `output/`，
+  已被 [3] 删除。改为基于 `__file__` 锚定，从任何目录启动都解析到同一位置。
 
-**未改动**（本来就是对的）
-- `run_superdiagnostic.py` / `run_subdiagnostic.py` / `run_rhythm.py`：
-  `OUTPUTFOLDER = "./output/"`，从 `code/` 启动即指向 `code/output/`。
-- 四个 ablation 模型文件（`cfc_ncp_{full,no_stft,no_attn,no_mask}_model.py`）：
-  已是 `dirname(abspath(__file__)) + "../output/ablation/..."`，即 `code/output/`。
+#### [5] `code/experiments/test.py`
 
-**验证**：14 项路径解析全部命中真实存在的目标（含 `legacy/exp0` 下的 `.pth`
-权重与 `standard_scaler.pkl`）；四个不同启动目录（仓库根 / `code` /
-`code/experiments` / `/tmp`）解析结果一致；改动过的 6 个 `.py` 文件 `py_compile`
-通过；notebook 仍是合法 JSON（10 cells，diff 仅 4 行，未被整体重排）。
+- **位置**：第 8–9 行 → 第 8–13 行
+- **改动前 / 改动后 / 原因**：与 [4] 完全相同（两个文件原本就是同一套写法）。
 
-> ⚠️ 本次改动**未通过测试套件验证**。`tests/test_utils.py` 在 collect 阶段即失败
-> （`code/utils/utils.py:12` 的 `import wfdb` 找不到模块），原因是当前机器只有
-> conda `base` 环境，`ecg_env` 未安装。这是既有的环境问题，与本次改动无关。
+#### [6] `code/test_baseline.py`
+
+- **位置一**：第 7–8 行（新增）
+  ```python
+  import os
+  ```
+  原文件没有 `import os`，[位置二] 要用。
+
+- **位置二**：第 10–11 行 → 第 12–16 行
+- **改动前**：
+  ```python
+  datafolder = '../data/ptbxl/'
+  outputfolder = '../output/'
+  ```
+- **改动后**：
+  ```python
+  # 路径锚定到本文件位置，与启动目录无关。
+  # 末尾斜杠必须保留：SCP_Experiment 和 utils 都用字符串拼接路径。
+  _REPO        = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+  datafolder   = os.path.join(_REPO, 'data', 'ptbxl') + '/'
+  outputfolder = os.path.join(_REPO, 'code', 'output') + '/'
+  ```
+- **原因**：`'../output/'` 从 `code/` 启动时指向根 `output/`，已被 [3] 删除。
+  该脚本生成的 `exp_superdiagnostic_test` 现在位于 `legacy/`；重跑会在
+  `code/output/` 下生成全新的一份，不会触碰 `legacy/` 里的存档。
+
+#### [7] `code/reproduce_results.py`
+
+- **位置一**：第 1–2 行（新增）
+  ```python
+  import os
+  ```
+
+- **位置二**：第 10–12 行 → 第 12–16 行
+- **改动前**：
+  ```python
+      datafolder = '../data/ptbxl/'
+      datafolder_icbeb = '../data/ICBEB/'
+      outputfolder = '../output/'
+  ```
+- **改动后**：
+  ```python
+      # 路径锚定到本文件位置，与启动目录无关。末尾斜杠必须保留（字符串拼接）。
+      _repo            = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+      datafolder       = os.path.join(_repo, 'data', 'ptbxl') + '/'
+      datafolder_icbeb = os.path.join(_repo, 'data', 'ICBEB') + '/'
+      outputfolder     = os.path.join(_repo, 'code', 'output') + '/'
+  ```
+- **原因**：同 [6]。该脚本第 44 行和第 56 行调用
+  `utils.generate_ptbxl_summary_table()` / `utils.ICBEBE_table()` 时不传参数，
+  会走 [8] 里新的默认值，两边保持一致。
+
+#### [8] `code/utils/utils.py`
+
+- **位置一**：第 19–23 行（新增，紧跟 `import warnings` 之后）
+  ```python
+  # 输出根目录锚定到本文件位置（code/utils/ -> code/output/），与启动目录无关。
+  # 末尾斜杠必须保留：下游全是字符串拼接。
+  OUTPUT_DIR = os.path.join(
+      os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'output') + '/'
+  ```
+
+- **位置二**：第 338 行 → 第 343 行
+  ```diff
+  - def generate_ptbxl_summary_table(selection=None, folder='../output/'):
+  + def generate_ptbxl_summary_table(selection=None, folder=OUTPUT_DIR):
+  ```
+
+- **位置三**：第 408 行 → 第 413 行
+  ```diff
+  - def ICBEBE_table(selection=None, folder='../output/'):
+  + def ICBEBE_table(selection=None, folder=OUTPUT_DIR):
+  ```
+
+- **原因**：这两个默认参数原本指向根 `output/`。Python 的默认参数在 `def`
+  执行时求值，模块级常量可以直接用作默认值。`utils.py` 原本已有 `import os`（第 1 行），
+  无需新增导入。
+
+#### [9] `code/models/fastai_model.py`
+
+- **位置**：第 196 行 → 第 196–199 行
+- **改动前**：
+  ```python
+                  pretrainedfolder = Path('../output/exp0/models/'+name.split("_pretrained")[0]+'/')
+  ```
+- **改动后**：
+  ```python
+                  # exp0 的预训练权重在整理 output 时归入 legacy/；路径锚定到本文件位置
+                  pretrainedfolder = (Path(__file__).resolve().parent.parent
+                                      / 'output' / 'legacy' / 'exp0' / 'models'
+                                      / name.split("_pretrained")[0])
+  ```
+- **原因**：仅在 `pretrained=True` 且未显式传入 `pretrainedfolder` 时使用。
+  `exp0` 已被 [2] 移入 `legacy/`，所以指向 `legacy/exp0`——那里才是权重的实际所在。
+  用 `Path(__file__)` 而非 `os.path`，因为该文件只导入了 `pathlib.Path`，没有显式 `import os`。
+
+#### [10] `code/Finetuning-Example.ipynb`
+
+JSON 文件，共 4 处字符串替换，分布在 3 个 code cell：
+
+- **第 39 行**（cell 1）
+  ```diff
+  - outputfolder='../output/'
+  + outputfolder='output/'  # notebook 从 code/ 启动，整理后输出目录为 code/output/
+  ```
+
+- **第 89 行**（cell 3）
+  ```diff
+  - pretrainedfolder = '../output/'+experiment+'/models/'+modelname+'/'
+  + pretrainedfolder = 'output/legacy/'+experiment+'/models/'+modelname+'/'  # exp0 已归入 legacy/
+  ```
+
+- **第 90 行**（cell 3）
+  ```diff
+  - mpath='../output/' # <=== path where the finetuned model will be stored
+  + mpath='output/' # <=== path where the finetuned model will be stored
+  ```
+
+- **第 147 行**（cell 5）
+  ```diff
+  - standard_scaler = pickle.load(open('../output/'+experiment+'/data/standard_scaler.pkl', "rb"))
+  + standard_scaler = pickle.load(open('output/legacy/'+experiment+'/data/standard_scaler.pkl', "rb"))
+  ```
+
+- **原因**：notebook 没有 `__file__`，无法像 `.py` 那样锚定，只能按 CWD 校准。
+  notebook 位于 `code/`，Jupyter 的 CWD 即 `code/`，所以 `'output/'` 正是 `code/output/`。
+  其中 `experiment = 'exp0'`（cell 3 第 87 行），故两处需加 `legacy/` 前缀。
+- **未改动**：`datafolder='../data/ptbxl/'`（第 37 行）仍然正确，`data/` 没有移动。
+- **遗留**：第 135 行有一段历史报错 traceback 的**存档输出**里仍含 `'../output/'` 字样，
+  那是上次运行留下的输出记录，不是代码，未改动。
+
+#### [11] 新建 `CHANGELOG.md`
+
+- **改动前**：不存在
+- **改动后**：仓库根目录新建，180 行
+- **原因**：记录变更。
+- **问题**：初版把重点放在"git 提交历史"上（34 次提交的流水账），
+  而对文件的具体修改只做了表格式的汇总，粒度不符合需求。
+
+#### [12] 重写 `CHANGELOG.md`（本次）
+
+- **改动前**：180 行，结构为「今日改动汇总表 + 已知问题 + 34 次 git 提交历史」
+- **改动后**：结构改为「**逐条记录每一次文件修改**（文件/位置/改动前/改动后/原因）
+  + 版本控制操作单列 + 已知问题 + git 历史降为附录」
+- **原因**：用户指出 CHANGELOG 的目的是记录**对文件做的每次更改**，
+  而不是记录推了几次 git。每条改动的前后代码均从 `git show -U0` 的真实 diff 取出，
+  不是事后复述。
+
+### 版本控制操作
+
+与文件修改分开记录。
+
+1. 新建分支 `chore/merge-output-and-fix-paths`（从 `e10b6d6` 分出）
+2. commit `2014692` — `Consolidate output directories into code/output`
+   （74 个文件，**0 插入 0 删除**，全部被 git 识别为 `R` rename，相似度 100%）
+3. commit `ae8a7d6` — `Anchor output paths to __file__ after output consolidation`
+   （7 个文件，+41 −16）
+4. commit `17ee4a3` — `Add CHANGELOG.md`（+180）
+5. `git checkout main && git merge --ff-only` — 快进合并，无 merge commit，历史线性
+6. `git branch -d chore/merge-output-and-fix-paths` — 删除临时分支
+7. **`git push origin main` 失败**，`main` 仍领先 `origin/main` 3 个提交
+
+### 验证
+
+- **文件完整性**：迁移前 599 文件 / 548,724,859 字节，迁移后完全一致；
+  按文件大小排序后的 md5 指纹前后相同，零丢失。
+- **路径解析**：14 项预期目标全部命中（含 `legacy/exp0` 下的
+  `fastai_xresnet1d101.pth` 和 `standard_scaler.pkl`）。
+- **启动目录无关性**：从仓库根 / `code` / `code/experiments` / `/tmp`
+  四个目录解析，结果一致。
+- **语法**：改动过的 6 个 `.py` 文件 `py_compile` 通过。
+- **notebook**：仍是合法 JSON，10 cells，diff 仅 4 行，未被整体重排。
+
+### 未做 / 未验证
+
+- **未通过测试套件验证**：`tests/test_utils.py` 在 collect 阶段即失败
+  （`code/utils/utils.py:12` 的 `import wfdb` 找不到模块），
+  因为本机只有 conda `base`，`ecg_env` 未安装。这是既有环境问题，与本次改动无关。
+- **未实际运行任何实验脚本**：同上，缺依赖。路径正确性是通过复刻路径表达式
+  并检查目标是否存在来验证的，不是通过真实跑通。
+- **未推送到远端**：本机无任何 GitHub 凭据（`gh` 未登录、无 credential helper、
+  无 SSH 密钥），HTTPS 推送需要用户名 + PAT 而环境无交互终端。
+  待推送量约 79 KB（8 blob + 3 commit + 13 tree）——rename 不产生新 blob。
 
 ---
 
 ## 已知问题 / 待办
 
-以下是排查过程中发现但**尚未改动**的问题，记录备查。
+排查过程中发现但**尚未改动**的问题。
 
-- **`ecg_env` 环境缺失**：当前机器只有 conda `base`，缺 `wfdb` 等依赖，
-  测试套件与实验脚本都跑不起来。重建方式：`conda env create -f ecg_env.yml`。
+- **`ecg_env` 环境缺失**：本机只有 conda `base`，缺 `wfdb` 等依赖，
+  测试与实验脚本均无法运行。重建：`conda env create -f ecg_env.yml`。
 
-- **`cfc_ncp_model.py` 的 STFT 全部被注释掉**：该文件 700 行中仅 161 行是活代码，
+- **`code/models/cfc_ncp_model.py` 的 STFT 全部被注释掉**：700 行中仅 161 行是活代码，
   第 273–700 行（含整个 STFT 分支）均已注释。其网络结构与
   `cfc_ncp_no_stft_model.py` 完全一致（同样的 Conv1d 12→32 stride4、32→64 stride5、
   CfC、fc + attn_fc），参数量也相同（superdiagnostic 下均为 294,950）。
   **论文中报告的 CfC-NCP 主模型是 `cfc_ncp_full`（356,390 参数），不是 `cfc_ncp`**，
-  这一点在 `model_stats.csv` 里容易混淆。
+  在 `model_stats.csv` 里容易混淆。
 
 - **STFT 消融结论的表述偏强**：论文结论称 STFT "actively harmful"，但该判断仅基于
   macro AUC。按 `code/output/` 中的多次运行汇总，STFT 实际上是在 AUC 与 Recall
@@ -120,12 +297,12 @@ git 将全部 74 个被跟踪文件识别为 `R`（rename），0 个删除+新�
 
 - **消融实验重复次数不足**：按当前架构可比的运行次数为
   `cfc_ncp_full` super 2 次 / sub 1 次 / rhythm 1 次，`ltc_ncp` 三个任务各 1 次。
-  论文 §5.7 自述"single training run"，但 E1/E2/E3 实际各有 3 次运行，
-  可直接改报 mean±std。缺口主要在 E0 和 ltc_ncp。
+  论文 §5.7 自述 "single training run"，但 E1/E2/E3 实际各有 3 次运行，
+  可直接改报 mean±std。缺口主要在 E0 和 `ltc_ncp`。
 
-- **CWD 约定不统一**：`run_*.py` 假设从 `code/` 启动，notebook 假设从 `code/` 启动，
-  而 `run_ncp_experiment.py` / `test.py` 原先假设从 `code/experiments/` 启动。
-  `.py` 侧已通过 `__file__` 锚定消除该问题，notebook 仍依赖 CWD。
+- **CWD 约定不统一**：`.py` 侧已通过 `__file__` 锚定消除，
+  但 `run_superdiagnostic/subdiagnostic/rhythm.py` 仍用 `OUTPUTFOLDER = "./output/"`
+  （依赖从 `code/` 启动），notebook 也仍依赖 CWD。
 
 - **三个 run 脚本高度重复**：`run_superdiagnostic.py`（657 行）、
   `run_subdiagnostic.py`（658 行）、`run_rhythm.py`（656 行）绝大部分内容相同，
@@ -133,48 +310,25 @@ git 将全部 74 个被跟踪文件识别为 `R`（rename），0 个删除+新�
 
 ---
 
-## 历史记录（2026-05-12 ~ 2026-06-09）
+## 附录：git 提交历史（2026-05-12 ~ 2026-06-09）
 
-本节由 git 历史整理，共 34 次提交。论文提交日为 2026-06-08。
+本次会话之前的 34 次提交，供时间线参考。论文提交日为 2026-06-08。
 
-### 2026-06
-- `e10b6d6` 2026-06-09 — 重构代码结构，提升可读性与可维护性
-
-### 2026-05（下旬：消融实验与结果定稿）
-- `cef48ed` 05-29 — 更新实验结果
-- `72dad43` 05-29 — 重跑 ltc_ncp，新增消融实验（E0–E3）
-- `02b27ec` 05-26 — 更新训练结果
-- `ceb4111` 05-26 — 优化 subdiagnostic 的 cfc
-- `9f5b402` 05-24 — 为每个任务建立独立文件夹，固定各模型配色
-
-### 2026-05（中旬：超参调整与可视化）
-- `6659cad` 05-21 — 学习率 0.1 → 0.001
-- `4d1f900` 05-21 — 更新训练结果
-- `15d7eed` 05-21 — dropout 0.3 → 0.4
-- `e7e8025` 05-21 — bug 修复
-- `089f20a` 05-21 — 新增 lr / loss / auc 变化曲线图
-- `df255b0` 05-20 — 为每个模型绑定固定颜色
-- `c3df4d0` 05-19 — 更新
-- `2f74b33` 05-19 — 更新训练结果
-- `e6150c8` 05-16 — 更新训练
-- `28a448f` 05-16 — 损失函数加入类别权重
-- `f82cc62` 05-16 — 更新训练
-
-### 2026-05（上旬：三个任务的实验框架搭建）
-- `4c37d8e` 05-15 — CI 中忽略 `test_baseline.py`（需要 PTB-XL 数据与 GPU）
-- `4cfcced` 05-15 — 更新训练
-- `f458e0b` 05-15 — 更新训练
-- `99b2471` 05-15 — 修复文件夹创建 bug
-- `59de33f` 05-15 — 新增 subdiagnostic 实验
-- `5a7c29d` 05-15 — 更新 run_rhythm
-- `209a6f5` 05-15 — 新增 rhythm 实验
-- `6e2f4e4` 05-15 — 新增 recall 图
-- `fc0407c` 05-15 — wiring 图
-- `be5e0cc` 05-14 — bug 修复
-- `8c52b1c` 05-14 — 目录整理 2
-- `bfcd3a5` 05-14 — 目录整理
-- `6dd4952` 05-14 — 更新训练结果
-- `3fbbad4` 05-13 — 更新文件路径与训练结果
-- `77bde00` 05-12 — 修改文件地址
-- `a54c060` 05-12 — 修改 README
-- `388b802` 05-12 — 初始提交（不含数据集）
+- **2026-06-09** `e10b6d6` 重构代码结构，提升可读性与可维护性
+- **2026-05-29** `cef48ed` 更新实验结果 ／ `72dad43` 重跑 ltc_ncp，新增消融实验（E0–E3）
+- **2026-05-26** `02b27ec` 更新训练结果 ／ `ceb4111` 优化 subdiagnostic 的 cfc
+- **2026-05-24** `9f5b402` 为每个任务建立独立文件夹，固定各模型配色
+- **2026-05-21** `6659cad` 学习率 0.1→0.001 ／ `4d1f900` 更新训练结果 ／
+  `15d7eed` dropout 0.3→0.4 ／ `e7e8025` bug 修复 ／ `089f20a` 新增 lr/loss/auc 曲线图
+- **2026-05-20** `df255b0` 为每个模型绑定固定颜色
+- **2026-05-19** `c3df4d0` 更新 ／ `2f74b33` 更新训练结果
+- **2026-05-16** `e6150c8` 更新训练 ／ `28a448f` 损失函数加入类别权重 ／ `f82cc62` 更新训练
+- **2026-05-15** `4c37d8e` CI 忽略 test_baseline.py ／ `4cfcced` `f458e0b` 更新训练 ／
+  `99b2471` 修复文件夹创建 bug ／ `59de33f` 新增 subdiagnostic 实验 ／
+  `5a7c29d` 更新 run_rhythm ／ `209a6f5` 新增 rhythm 实验 ／
+  `6e2f4e4` 新增 recall 图 ／ `fc0407c` wiring 图
+- **2026-05-14** `be5e0cc` bug 修复 ／ `8c52b1c` 目录整理 2 ／ `bfcd3a5` 目录整理 ／
+  `6dd4952` 更新训练结果
+- **2026-05-13** `3fbbad4` 更新文件路径与训练结果
+- **2026-05-12** `77bde00` 修改文件地址 ／ `a54c060` 修改 README ／
+  `388b802` 初始提交（不含数据集）
