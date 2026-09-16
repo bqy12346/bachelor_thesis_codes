@@ -252,19 +252,29 @@ OUTPUTFOLDER = "./output/"
 
 models = [
 
-    
-
-    {
-        "modelname":  "cfc_ncp",
-        "modeltype":  "CFC_NCP",
+   {
+        "modelname": "ltc_ncp",
+        "modeltype": "LTC_NCP",
         "parameters": {
             "motor_neurons": 128,
             "mixed_memory":  True,
             "epochs":        50,
-            "batch_size":    256,
+            "batch_size":    32,
             "lr":            0.002,
         }
     },
+
+    # {
+    #     "modelname":  "cfc_ncp",
+    #     "modeltype":  "CFC_NCP",
+    #     "parameters": {
+    #         "motor_neurons": 128,
+    #         "mixed_memory":  True,
+    #         "epochs":        50,
+    #         "batch_size":    256,
+    #         "lr":            0.002,
+    #     }
+    # },
 
     {
         "modelname": "cfc_ncp_full",
@@ -290,49 +300,39 @@ models = [
         }
     },
 
-    {
-        "modelname": "cfc_ncp_no_attn",
-        "modeltype": "CFC_NCP_NO_ATTN",
-        "parameters": {
-            "motor_neurons": 128,
-            "mixed_memory":  True,
-            "epochs":        50,
-            "batch_size":    256,
-            "lr":            0.002,
-        }
-    },
-    {
-        "modelname": "cfc_ncp_no_mask",
-        "modeltype": "CFC_NCP_NO_MASK",
-        "parameters": {
-            "motor_neurons": 128,
-            "mixed_memory":  True,
-            "epochs":        50,
-            "batch_size":    256,
-            "lr":            0.002,
-        }
-    },
-
-    {
-        "modelname": "ltc_ncp",
-        "modeltype": "LTC_NCP",
-        "parameters": {
-            "motor_neurons": 128,
-            "mixed_memory":  True,
-            "epochs":        50,
-            "batch_size":    32,
-            "lr":            0.002,
-        }
-    },
-
     # {
-    #     "modelname": "fastai_lstm",
-    #     "modeltype": "FASTAI",
-    #     "parameters":{
-    #         "epochs": 50,
-    #         "lr": 0.01,
+    #     "modelname": "cfc_ncp_no_attn",
+    #     "modeltype": "CFC_NCP_NO_ATTN",
+    #     "parameters": {
+    #         "motor_neurons": 128,
+    #         "mixed_memory":  True,
+    #         "epochs":        50,
+    #         "batch_size":    256,
+    #         "lr":            0.002,
     #     }
     # },
+    # {
+    #     "modelname": "cfc_ncp_no_mask",
+    #     "modeltype": "CFC_NCP_NO_MASK",
+    #     "parameters": {
+    #         "motor_neurons": 128,
+    #         "mixed_memory":  True,
+    #         "epochs":        50,
+    #         "batch_size":    256,
+    #         "lr":            0.002,
+    #     }
+    # },
+
+ 
+
+    {
+        "modelname": "fastai_lstm",
+        "modeltype": "FASTAI",
+        "parameters":{
+            "epochs": 50,
+            "lr": 0.01,
+        }
+    },
     
     {
         "modelname": "fastai_xresnet1d101",
@@ -343,34 +343,34 @@ models = [
         }
     },
 
-    # {
-    #     "modelname": "fastai_inception1d",
-    #     "modeltype": "FASTAI",
-    #     "parameters": {
-    #         "epochs": 50,
-    #         "lr":     0.01,
-    #     }
-    # },
+    {
+        "modelname": "fastai_inception1d",
+        "modeltype": "FASTAI",
+        "parameters": {
+            "epochs": 50,
+            "lr":     0.01,
+        }
+    },
 
     
 
-    # {
-    #     "modelname": "fastai_gru",
-    #     "modeltype": "FASTAI",
-    #     "parameters":{
-    #         "epochs": 50,
-    #         "lr": 0.01,
-    #     }
-    # },
+    {
+        "modelname": "fastai_gru",
+        "modeltype": "FASTAI",
+        "parameters":{
+            "epochs": 50,
+            "lr": 0.01,
+        }
+    },
 
-    # {
-    #     "modelname": "fastai_resnet1d_wang",
-    #     "modeltype": "FASTAI",
-    #     "parameters":{
-    #         "epochs": 50,
-    #         "lr": 0.01,
-    #     }
-    # },
+    {
+        "modelname": "fastai_resnet1d_wang",
+        "modeltype": "FASTAI",
+        "parameters":{
+            "epochs": 50,
+            "lr": 0.01,
+        }
+    },
 
     # {
     #     "modelname": "wavelet_rf",
