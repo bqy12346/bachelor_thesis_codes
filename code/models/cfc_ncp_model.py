@@ -6,6 +6,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
+from sklearn.metrics import roc_auc_score
 
 
 from ncps.wirings import NCP
@@ -117,6 +118,16 @@ class NCPNet(nn.Module):
 # fit() / predict() wrapper  (required by scp_experiment.py)
 # ──────────────────────────────────────────────────────────────────────────────
 
+def _macro_auc(y_true, y_score):
+    """安全计算 macro AUC，跳过只含单一类别的列"""
+    valid_cols = [i for i in range(y_true.shape[1])
+                  if len(np.unique(y_true[:, i])) > 1]
+    if not valid_cols:
+        return float("nan")
+    aucs = roc_auc_score(y_true[:, valid_cols], y_score[:, valid_cols], average=None)
+    return float(np.mean(aucs))
+
+
 class NCPClassifier:
 
     def __init__(
@@ -180,10 +191,11 @@ class NCPClassifier:
             epochs          = self.epochs,
         )
 
-        best_val_loss = float("inf")
-        best_state    = None
-        patience      = self.epochs
-        no_improve    = 0
+        # checkpoint 选优统一按验证集 macro AUC（与论文 §4.5 一致）。
+        # 跑满全部 epoch：OneCycle 需要完整的退火调度，提前中断会丢掉末段低 lr 的收敛。
+        best_val_auc = -1.0
+        best_state   = None
+        y_val_np     = y_vl.cpu().numpy()
 
         pbar = tqdm(range(self.epochs), desc="CfC-NCP", unit="epoch", dynamic_ncols=True)
 
@@ -201,28 +213,26 @@ class NCPClassifier:
 
             self.model.eval()
             with torch.no_grad():
-                val_loss = criterion(self.model(X_vl), y_vl).item()
+                val_logits = self.model(X_vl)
+                val_loss   = criterion(val_logits, y_vl).item()
+                val_probs  = torch.sigmoid(val_logits).cpu().numpy()
+            val_auc = _macro_auc(y_val_np, val_probs)
 
             pbar.set_postfix({
-                "train": f"{epoch_loss/len(loader):.4f}",
-                "val":   f"{val_loss:.4f}",
-                "best":  f"{best_val_loss:.4f}",
+                "train":   f"{epoch_loss/len(loader):.4f}",
+                "val":     f"{val_loss:.4f}",
+                "valAUC":  f"{val_auc:.4f}",
+                "bestAUC": f"{best_val_auc:.4f}",
             })
 
-            if val_loss < best_val_loss:
-                best_val_loss = val_loss
-                best_state    = {k: v.cpu().clone()
+            if val_auc > best_val_auc:
+                best_val_auc = val_auc
+                best_state   = {k: v.cpu().clone()
                                 for k, v in self.model.state_dict().items()}
-                no_improve    = 0
-            else:
-                no_improve += 1
-                if no_improve >= patience:
-                    pbar.write(f"Early stopping at epoch {epoch+1}")
-                    break
 
         pbar.close()
         self.model.load_state_dict(best_state)
-        print(f"Best val_loss = {best_val_loss:.4f}")
+        print(f"Best val_auc = {best_val_auc:.4f}")
 
         # preserve the best model state
         save_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../saved_models")

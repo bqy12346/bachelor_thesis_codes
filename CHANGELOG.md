@@ -253,6 +253,73 @@ JSON 文件，共 4 处字符串替换，分布在 3 个 code cell：
 - **改动后**：开头补一句说明该约定为强制规则，并指向 `CLAUDE.md`
 - **原因**：同 [13]，让 CHANGELOG 自身也声明这是强制约定而非建议。
 
+#### [15] `code/models/cfc_ncp_model.py` — 选优指标改为 val_auc
+
+- **位置一**：第 9 行（新增 import）
+  ```python
+  from sklearn.metrics import roc_auc_score
+  ```
+- **位置二**：第 121–130 行（新增模块级辅助函数 `_macro_auc`，与
+  `cfc_ncp_no_stft_model.py` 中的实现一致）
+- **位置三**：第 183–186 行 → 第 194–198 行
+  ```diff
+  - best_val_loss = float("inf")
+  - best_state    = None
+  - patience      = self.epochs
+  - no_improve    = 0
+  + best_val_auc = -1.0
+  + best_state   = None
+  + y_val_np     = y_vl.cpu().numpy()
+  ```
+- **位置四**：第 204 行 → 第 216–219 行，验证阶段改为同时算 loss 与 macro AUC
+  ```diff
+  - val_loss = criterion(self.model(X_vl), y_vl).item()
+  + val_logits = self.model(X_vl)
+  + val_loss   = criterion(val_logits, y_vl).item()
+  + val_probs  = torch.sigmoid(val_logits).cpu().numpy()
+  + val_auc = _macro_auc(y_val_np, val_probs)
+  ```
+- **位置五**：第 212–221 行 → 第 228–231 行，选优判据翻转，并**删除不可达的早停分支**
+  ```diff
+  - if val_loss < best_val_loss:
+  -     best_val_loss = val_loss
+  + if val_auc > best_val_auc:
+  +     best_val_auc = val_auc
+        best_state = {...}
+  -     no_improve = 0
+  - else:
+  -     no_improve += 1
+  -     if no_improve >= patience:
+  -         pbar.write(f"Early stopping at epoch {epoch+1}")
+  -         break
+  ```
+- **位置六**：第 225 行 → 第 235 行，`Best val_loss` → `Best val_auc`；
+  进度条 postfix 增加 `valAUC` / `bestAUC` 两项。
+- **原因**：论文 §4.5 声明"model selection performed on the validation set (fold 9)
+  according to macro AUC"，但该文件实现的是 val_loss 最小。统一为 val_auc 以消除
+  正文与实现的冲突。删除早停是因为 `patience = self.epochs` 使该分支永不可达
+  （循环只跑 `self.epochs` 轮，`no_improve` 最多累到 `epochs-1`），且 OneCycle
+  的退火调度本就要求跑满全程。
+
+#### [16] `code/models/ltc_ncp_model.py` — 选优指标改为 val_auc
+
+- **位置**：第 8 行新增 import；第 64–73 行新增 `_macro_auc`；
+  第 112 行 → 123–126 行；第 127 行 → 140–143 行；第 129–130 行 → 145–146 行；
+  第 134 行与第 137 行的打印。
+- **改动**：与 [15] 同构——`best_val_loss` → `best_val_auc`，
+  `if val_loss < best_val_loss` → `if val_auc > best_val_auc`，
+  周期性打印同时输出 `val_loss` 与 `val_auc`，收尾打印改为 `Best val_auc`。
+- **原因**：同 [15]。该文件原本没有早停逻辑，无需删除。
+
+#### [17] `code/models/ctrnn_model.py` — 选优指标改为 val_auc
+
+- **位置**：第 5 行新增 import；第 10–19 行新增 `_macro_auc`；
+  第 73–76 行 → 84–90 行；第 89–94 行 → 103–111 行；第 102 行 → 119 行。
+- **改动**：选优判据改为 val_auc；**早停的监控量一并改为 val_auc**
+  （`patience = 10` 保留），避免"按 AUC 选优、按 loss 早停"的自相矛盾。
+- **原因**：同 [15]。注意 CT-RNN 是**唯一仍可能提前停止**的模型，
+  其余模型均跑满 50 轮——这一不对称尚未消除，见「已知问题」。
+
 ### 版本控制操作
 
 与文件修改分开记录。
@@ -294,6 +361,35 @@ JSON 文件，共 4 处字符串替换，分布在 3 个 code cell：
 ## 已知问题 / 待办
 
 排查过程中发现但**尚未改动**的问题。
+
+- **⚠️ 已有实验结果与当前代码不一致**：`code/output/*/results/model_stats.csv` 里
+  所有 `cfc_ncp` / `ltc_ncp` / `ctrnn` 的行，都是在 [15][16][17] 改动**之前**、
+  按 val_loss 选优跑出来的。要让结果与代码对得上，这三个模型需要重跑
+  （LTC-NCP 单任务约 23 小时）。在重跑之前，论文数据仍对应旧逻辑。
+
+- **与 fastai 基线的协议不对称**：`fastai_model.py` 仅在 `early_stopping` 参数
+  非 None 时才注册 `SaveModelCallback`，而三个 run 脚本里的 fastai 配置**从未设置
+  该参数**（`grep -c early_stopping` 三个文件均为 0），上游 `fastai_configs.py` 的
+  `conf_fastai_xresnet1d101` 也是空 `dict()`。因此所有 CNN/RNN 基线走的是
+  `learn.save(self.name)` 保存**末轮权重**，没有任何验证集选优；而 LNN 系列是
+  按 val_auc 取最优轮。在验证集上挑最优轮相比取末轮有优势，这一不对称对 LNN 有利，
+  应在论文中明确说明，或给基线补上相同的选优协议后重跑。
+
+- **CT-RNN 是唯一仍可能提前停止的模型**：[17] 已把它的早停监控量改为 val_auc，
+  但 `patience = 10` 保留，其余模型均跑满 50 轮。入 git 之后的日志里它从未触发过
+  （78 个日志中 12 次 `Early stopping` 全部来自 05-04~06 尚未入 git 的 `cfc_ncp` 代码），
+  但隐患仍在。
+
+- **三个消融变体仍有死变量**：`cfc_ncp_no_stft` / `no_attn` / `no_mask` 里
+  `patience` 与 `no_improve` 有定义、有累加，但没有判断分支，是无用代码，可删。
+
+- **`_macro_auc` 现有 7 份重复拷贝**：四个消融变体 + [15][16][17] 新增的三份。
+  沿用了代码库既有风格（未引入共享模块，因为 `utils/utils.py` 会连带拉入 `wfdb`
+  等重依赖），但后续可考虑抽一个轻量的 `models/_metrics.py`。
+
+- **`best_state` 可能为 None 的边界情况**：若所有 epoch 的 `val_auc` 都是 `nan`
+  （验证集每一列都只含单一类别），`load_state_dict(best_state)` 会崩。
+  真实 PTB-XL 数据上不会发生，四个消融变体原本就有同样的写法，未作改动。
 
 - **`ecg_env` 环境缺失**：本机只有 conda `base`，缺 `wfdb` 等依赖，
   测试与实验脚本均无法运行。重建：`conda env create -f ecg_env.yml`。

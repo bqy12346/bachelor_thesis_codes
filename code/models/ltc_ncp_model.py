@@ -5,6 +5,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
+from sklearn.metrics import roc_auc_score
 
 from ncps.wirings import NCP
 from ncps.torch import LTC
@@ -60,6 +61,16 @@ class NCPNet(nn.Module):
 # fit() / predict() wrapper  (required by scp_experiment.py)
 # ──────────────────────────────────────────────────────────────────────────────
 
+def _macro_auc(y_true, y_score):
+    """安全计算 macro AUC，跳过只含单一类别的列"""
+    valid_cols = [i for i in range(y_true.shape[1])
+                  if len(np.unique(y_true[:, i])) > 1]
+    if not valid_cols:
+        return float("nan")
+    aucs = roc_auc_score(y_true[:, valid_cols], y_score[:, valid_cols], average=None)
+    return float(np.mean(aucs))
+
+
 class NCPClassifier:
 
     def __init__(
@@ -109,8 +120,10 @@ class NCPClassifier:
             epochs          = self.epochs,
         )
 
-        best_val_loss = float("inf")
+        # checkpoint 选优统一按验证集 macro AUC（与论文 §4.5 一致）。
+        best_val_auc = -1.0
         best_state = None
+        y_val_np = y_vl.cpu().numpy()
 
         for epoch in range(self.epochs):
             self.model.train()
@@ -124,17 +137,20 @@ class NCPClassifier:
 
             self.model.eval()
             with torch.no_grad():
-                val_loss = criterion(self.model(X_vl), y_vl).item()
+                val_logits = self.model(X_vl)
+                val_loss = criterion(val_logits, y_vl).item()
+                val_probs = torch.sigmoid(val_logits).cpu().numpy()
+            val_auc = _macro_auc(y_val_np, val_probs)
 
-            if val_loss < best_val_loss:
-                best_val_loss = val_loss
+            if val_auc > best_val_auc:
+                best_val_auc = val_auc
                 best_state = {k: v.clone() for k, v in self.model.state_dict().items()}
 
             if (epoch + 1) % 10 == 0:
-                print(f"Epoch {epoch+1:3d}/{self.epochs}  val_loss={val_loss:.4f}")
+                print(f"Epoch {epoch+1:3d}/{self.epochs}  val_loss={val_loss:.4f}  val_auc={val_auc:.4f}")
 
         self.model.load_state_dict(best_state)
-        print(f"Done. Best val_loss={best_val_loss:.4f}")
+        print(f"Done. Best val_auc={best_val_auc:.4f}")
 
         # preserve the best model state
         save_dir = os.path.join(

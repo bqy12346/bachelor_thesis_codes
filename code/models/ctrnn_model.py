@@ -2,8 +2,19 @@ import numpy as np
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
+from sklearn.metrics import roc_auc_score
 from tqdm import tqdm
 from models.ctrnn_model_lightning import CTRNN, NODE, CTGRU
+
+
+def _macro_auc(y_true, y_score):
+    """安全计算 macro AUC，跳过只含单一类别的列"""
+    valid_cols = [i for i in range(y_true.shape[1])
+                  if len(np.unique(y_true[:, i])) > 1]
+    if not valid_cols:
+        return float("nan")
+    aucs = roc_auc_score(y_true[:, valid_cols], y_score[:, valid_cols], average=None)
+    return float(np.mean(aucs))
 
 
 class CTRNNNet(nn.Module):
@@ -70,10 +81,13 @@ class CTRNNClassifier:
             pin_memory  = torch.cuda.is_available(),
         )
 
-        best_val_loss = float("inf")
-        best_state    = None
-        patience      = 10
-        no_improve    = 0
+        # checkpoint 选优统一按验证集 macro AUC（与论文 §4.5 一致）。
+        # 早停的监控量也一并改为 val_auc，避免"按 AUC 选优、按 loss 早停"的自相矛盾。
+        best_val_auc = -1.0
+        best_state   = None
+        patience     = 10
+        no_improve   = 0
+        y_val_np     = y_vl.cpu().numpy()
 
         for epoch in tqdm(range(self.epochs), desc=self.model_type):
             self.model.train()
@@ -86,12 +100,15 @@ class CTRNNClassifier:
 
             self.model.eval()
             with torch.no_grad():
-                val_loss = criterion(self.model(X_vl), y_vl).item()
+                val_logits = self.model(X_vl)
+                val_loss    = criterion(val_logits, y_vl).item()
+                val_probs   = torch.sigmoid(val_logits).cpu().numpy()
+            val_auc = _macro_auc(y_val_np, val_probs)
 
-            if val_loss < best_val_loss:
-                best_val_loss = val_loss
-                best_state    = {k: v.cpu().clone() for k, v in self.model.state_dict().items()}
-                no_improve    = 0
+            if val_auc > best_val_auc:
+                best_val_auc = val_auc
+                best_state   = {k: v.cpu().clone() for k, v in self.model.state_dict().items()}
+                no_improve   = 0
             else:
                 no_improve += 1
                 if no_improve >= patience:
@@ -99,7 +116,7 @@ class CTRNNClassifier:
                     break
 
         self.model.load_state_dict(best_state)
-        print(f"Best val_loss = {best_val_loss:.4f}")
+        print(f"Best val_auc = {best_val_auc:.4f}")
 
     def predict(self, X):
         self.model.eval()
