@@ -193,7 +193,10 @@ class fastai_model(ClassificationModel):
 
         if pretrained == True:
             if(pretrainedfolder is None):
-                pretrainedfolder = Path('../output/exp0/models/'+name.split("_pretrained")[0]+'/')
+                # exp0 的预训练权重在整理 output 时归入 legacy/；路径锚定到本文件位置
+                pretrainedfolder = (Path(__file__).resolve().parent.parent
+                                    / 'output' / 'legacy' / 'exp0' / 'models'
+                                    / name.split("_pretrained")[0])
             if(n_classes_pretrained is None):
                 n_classes_pretrained = 71
   

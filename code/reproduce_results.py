@@ -1,3 +1,5 @@
+import os
+
 from experiments.scp_experiment import SCP_Experiment
 from utils import utils
 # model configs
@@ -7,9 +9,11 @@ from configs.wavelet_configs import *
 
 def main():
     
-    datafolder = '../data/ptbxl/'
-    datafolder_icbeb = '../data/ICBEB/'
-    outputfolder = '../output/'
+    # 路径锚定到本文件位置，与启动目录无关。末尾斜杠必须保留（字符串拼接）。
+    _repo            = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    datafolder       = os.path.join(_repo, 'data', 'ptbxl') + '/'
+    datafolder_icbeb = os.path.join(_repo, 'data', 'ICBEB') + '/'
+    outputfolder     = os.path.join(_repo, 'code', 'output') + '/'
 
     models = [
         conf_fastai_xresnet1d101,

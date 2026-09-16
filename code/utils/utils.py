@@ -16,6 +16,11 @@ from sklearn.preprocessing import StandardScaler, MultiLabelBinarizer
 from matplotlib.axes._axes import _log as matplotlib_axes_logger
 import warnings
 
+# 输出根目录锚定到本文件位置（code/utils/ -> code/output/），与启动目录无关。
+# 末尾斜杠必须保留：下游全是字符串拼接。
+OUTPUT_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'output') + '/'
+
 # EVALUATION STUFF
 def generate_results(idxs, y_true, y_pred, thresholds):
     return evaluate_experiment(y_true[idxs], y_pred[idxs], thresholds)
@@ -335,7 +340,7 @@ def apply_standardizer(X, ss):
 
 # DOCUMENTATION STUFF
 
-def generate_ptbxl_summary_table(selection=None, folder='../output/'):
+def generate_ptbxl_summary_table(selection=None, folder=OUTPUT_DIR):
 
     exps = ['exp0', 'exp1', 'exp1.1', 'exp1.1.1', 'exp2', 'exp3']
     metric1 = 'macro_auc'
@@ -405,7 +410,7 @@ def generate_ptbxl_summary_table(selection=None, folder='../output/'):
             md_source += '| ' + row[0].replace('fastai_', '') + ' | ' + row[1] + ' | [our work]('+our_work+') | [this repo]('+our_repo+')| \n'
     print(md_source)
 
-def ICBEBE_table(selection=None, folder='../output/'):
+def ICBEBE_table(selection=None, folder=OUTPUT_DIR):
     cols = ['macro_auc', 'F_beta_macro', 'G_beta_macro']
 
     if selection is None:
