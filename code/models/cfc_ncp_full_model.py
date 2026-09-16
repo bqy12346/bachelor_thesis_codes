@@ -98,11 +98,11 @@ class NCPNet(nn.Module):
             nn.Conv1d(STFT_CH,      CNN_CHANNELS, kernel_size=5, stride=1, padding=2),
             nn.BatchNorm1d(CNN_CHANNELS),
             nn.GELU(),
-            nn.Dropout(0.4),
+            nn.Dropout(0.3),
             nn.Conv1d(CNN_CHANNELS, CNN_OUT_CH,   kernel_size=5, stride=1, padding=2),
             nn.BatchNorm1d(CNN_OUT_CH),
             nn.GELU(),
-            nn.Dropout(0.4),
+            nn.Dropout(0.3),
         )
 
         # ── CfC-NCP recurrent core ──────────────────────────────────────────

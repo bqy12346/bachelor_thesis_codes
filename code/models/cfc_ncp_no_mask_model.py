@@ -99,11 +99,11 @@ class NCPNet(nn.Module):
             nn.Conv1d(STFT_CH,      CNN_CHANNELS, kernel_size=5, stride=1, padding=2),
             nn.BatchNorm1d(CNN_CHANNELS),
             nn.GELU(),
-            nn.Dropout(0.4),  # [新增] Dropout 正则化，减少过拟合
+            nn.Dropout(0.3),  # [新增] Dropout 正则化，减少过拟合
             nn.Conv1d(CNN_CHANNELS, CNN_OUT_CH,   kernel_size=5, stride=1, padding=2),
             nn.BatchNorm1d(CNN_OUT_CH),
             nn.GELU(),
-            nn.Dropout(0.4),  # [新增] 第二层后也加 Dropout，进一步增强正则化
+            nn.Dropout(0.3),  # [新增] 第二层后也加 Dropout，进一步增强正则化
         )
 
         # ── CfC-NCP 时序模型 ───────────────────────────────────────────────

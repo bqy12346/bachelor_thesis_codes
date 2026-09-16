@@ -320,6 +320,39 @@ JSON 文件，共 4 处字符串替换，分布在 3 个 code cell：
 - **原因**：同 [15]。注意 CT-RNN 是**唯一仍可能提前停止**的模型，
   其余模型均跑满 50 轮——这一不对称尚未消除，见「已知问题」。
 
+#### [18] 四个消融模型的 Dropout 由 0.4 改回 0.3
+
+- **文件与位置**（每个文件两处，均在 CNN 前端的两个卷积块之后）：
+
+  | 文件 | 行号 |
+  |---|---|
+  | `code/models/cfc_ncp_full_model.py` | 101, 105 |
+  | `code/models/cfc_ncp_no_stft_model.py` | 101, 105 |
+  | `code/models/cfc_ncp_no_attn_model.py` | 102, 106 |
+  | `code/models/cfc_ncp_no_mask_model.py` | 102, 106 |
+
+- **改动前 / 改动后**：
+  ```diff
+  -            nn.Dropout(0.4),
+  +            nn.Dropout(0.3),
+  ```
+  （`no_attn` / `no_mask` 两个文件的行尾带有中文注释，注释原样保留。）
+
+- **原因**：论文图 4.3 标题与表 4.2 均声明最终采用的配置为
+  **V5 = Dropout(0.3) + AdamW + random masking**，且表 4.2 把
+  **V3 = Dropout(0.4) 明确判定为 "Over-regularized"**（val AUC 0.9062，
+  低于 V5 的 0.9093）。但代码在提交 `15d7eed`（2026-05-21，提交信息即
+  "change dropout from 0.3 to 0.4"）中被改为 0.4，而全部消融实验是
+  05-28 之后才跑的——等于所有已发表数字都出自论文自己判定为过度正则化的那个值。
+  本次改回 0.3，使实现与论文正文一致。
+
+- **未改动**：`cfc_ncp_model.py` 活代码中没有任何 Dropout（见 [15] 的说明，
+  它相当于表 4.2 的 V1），本次不为其新增；`wavelet.py` 的 `dropout = .25`
+  是论文 §4.3.4 为 Wavelet+NN 记载的既定值，与本次无关。
+
+- **验证**：四个文件 `py_compile` 通过；活代码中已无 `nn.Dropout(0.4)` 残留；
+  未实跑训练（`ecg_env` 未安装）。
+
 ### 版本控制操作
 
 与文件修改分开记录。
@@ -362,10 +395,15 @@ JSON 文件，共 4 处字符串替换，分布在 3 个 code cell：
 
 排查过程中发现但**尚未改动**的问题。
 
-- **⚠️ 已有实验结果与当前代码不一致**：`code/output/*/results/model_stats.csv` 里
-  所有 `cfc_ncp` / `ltc_ncp` / `ctrnn` 的行，都是在 [15][16][17] 改动**之前**、
-  按 val_loss 选优跑出来的。要让结果与代码对得上，这三个模型需要重跑
-  （LTC-NCP 单任务约 23 小时）。在重跑之前，论文数据仍对应旧逻辑。
+- **⚠️ 已有实验结果与当前代码不一致（范围已扩大）**：
+  `code/output/*/results/model_stats.csv` 里的全部结果都产自改动前的代码。
+  涉及两处改动：
+  - [15][16][17] 把 `cfc_ncp` / `ltc_ncp` / `ctrnn` 的选优指标由 val_loss 改为 val_auc；
+  - [18] 把四个消融模型的 Dropout 由 0.4 改回 0.3。
+
+  也就是说**七个模型全部需要重跑**才能让结果与代码对应，其中 LTC-NCP
+  单任务约 23 小时。在重跑之前，论文表 5.2 / 5.4 的数字仍对应旧代码
+  （val_loss 选优 + Dropout 0.4）。
 
 - **与 fastai 基线的协议不对称**：`fastai_model.py` 仅在 `early_stopping` 参数
   非 None 时才注册 `SaveModelCallback`，而三个 run 脚本里的 fastai 配置**从未设置
