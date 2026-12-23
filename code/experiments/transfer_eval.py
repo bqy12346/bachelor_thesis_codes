@@ -6,6 +6,7 @@ from scipy.signal import resample
 from sklearn.metrics import roc_auc_score
 
 sys.path.insert(0, "/scratch2/bsc26f19/projects/bachelor_thesis_codes/code")
+from utils.wfdb_units import adc_to_mv
 
 # ── 标签映射（顺序对齐mlb.classes_: CD/HYP/MI/NORM/STTC）──
 SNOMED_TO_CLASS = {
@@ -31,6 +32,9 @@ def load_cpsc_record(hea_path):
 
     with open(hea_path) as f:
         lines = f.readlines()
+
+    # loadmat 返回原始 ADC 整数值；PTB-XL 训练数据和 scaler 的单位是 mV
+    sig = adc_to_mv(sig, lines)
 
     fs     = int(lines[0].split()[2])
     n_samp = int(lines[0].split()[3])
@@ -74,7 +78,8 @@ def load_cpsc(data_dirs):
                     continue
                 sigs.append(s)
                 labels.append(l)
-            except:
+            except Exception as e:
+                print(f"  Skipped {f}: {e}")
                 skipped += 1
     print(f"  Loaded {len(sigs)}, skipped {skipped}")
     return np.array(sigs, dtype=np.float32), np.array(labels, dtype=np.float32)

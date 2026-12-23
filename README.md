@@ -37,7 +37,7 @@ PTB-XL test set (fold 10). Recall is macro-averaged at a fixed threshold of 0.5.
 - **Checkpoint selection differs.** The LNNs use the best validation checkpoint, while the CNN and RNN baselines use the final epoch.
 - **Single runs.** The table reports one training run per model, without confidence intervals.
 - **The code has changed since.** The table was produced before the September 2026 changes to dropout and checkpoint selection, so retraining with the current code will not reproduce it exactly. See [CHANGELOG.md](CHANGELOG.md).
-- **Cross-dataset results are under review.** `transfer_eval.py` reads raw CPSC2018 values without converting them to millivolts, so its scores are not listed here until it is fixed and rerun.
+- **Cross-dataset results are under review.** The original evaluation read raw CPSC2018 values without converting them to millivolts. `transfer_eval.py` now converts them, but the scores are not listed here until the evaluation has been rerun.
 
 ## Repository structure
 

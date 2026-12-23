@@ -522,10 +522,68 @@ index 01415c6..61b5fed 100644
 - **验证**：结果表已与论文表 5.2 和 `model_stats.csv` 核对。
 - **未做 / 未验证**：未修改 `transfer_eval.py`，未重跑任何实验，未实际执行 README 中的安装和训练命令。
 
+#### [20] 新建 `code/utils/wfdb_units.py`
+
+- **位置**：无 → 第 1–38 行
+- **改动后**：新增 `adc_to_mv()`，按 `.hea` 中每个导联的增益和基线换算：mV = (原始值 − 基线) / 增益。
+  缺少增益、增益为 0 或单位不是 mV 时抛出 `ValueError`。
+- **原因**：供 [21] 使用；单独成模块，不依赖 torch，CI 可以直接测试。
+
+#### [21] `code/experiments/transfer_eval.py` — CPSC2018 换算为 mV
+
+- **改动前 / 改动后**（`git diff -U0`，行号见 `@@`）：
+
+~~~~diff
+diff --git a/code/experiments/transfer_eval.py b/code/experiments/transfer_eval.py
+index f2a1ea0..adf17f0 100644
+--- a/code/experiments/transfer_eval.py
++++ b/code/experiments/transfer_eval.py
+@@ -8,0 +9 @@ sys.path.insert(0, "/scratch2/bsc26f19/projects/bachelor_thesis_codes/code")
++from utils.wfdb_units import adc_to_mv
+@@ -34,0 +36,3 @@ def load_cpsc_record(hea_path):
++    # loadmat 返回原始 ADC 整数值；PTB-XL 训练数据和 scaler 的单位是 mV
++    sig = adc_to_mv(sig, lines)
++
+@@ -77 +81,2 @@ def load_cpsc(data_dirs):
+-            except:
++            except Exception as e:
++                print(f"  Skipped {f}: {e}")
+~~~~
+
+- **原因**：`loadmat` 返回原始 ADC 整数值（增益 1000/mV），而训练数据和 scaler 的单位是 mV，
+  输入因此放大了约 1000 倍。裸 `except` 会静默跳过出错的记录，改为打印原因。
+
+#### [22] 新建 `tests/test_wfdb_units.py`
+
+- **位置**：无 → 第 1–41 行
+- **原因**：覆盖 CPSC 头文件格式、逐导联增益与基线、无效校准和形状错误。
+
+#### [23] `README.md` — 更新跨数据集结果的说明
+
+- **改动前 / 改动后**（`git diff -U0`）：
+
+~~~~diff
+diff --git a/README.md b/README.md
+index 61b5fed..8362eed 100644
+--- a/README.md
++++ b/README.md
+@@ -40 +40 @@ PTB-XL test set (fold 10). Recall is macro-averaged at a fixed threshold of 0.5.
+-- **Cross-dataset results are under review.** `transfer_eval.py` reads raw CPSC2018 values without converting them to millivolts, so its scores are not listed here until it is fixed and rerun.
++- **Cross-dataset results are under review.** The original evaluation read raw CPSC2018 values without converting them to millivolts. `transfer_eval.py` now converts them, but the scores are not listed here until the evaluation has been rerun.
+~~~~
+
+- **原因**：换算已修复，但结果尚未重跑。
+
+**[20]–[23] 的验证**：`tests/test_wfdb_units.py` 6 项通过；用真实记录 A0001 跑通 `load_cpsc_record`，
+换算后幅值为修复前的 1/1000。
+**未做 / 未验证**：未重跑迁移评估，论文表中的 CPSC2018 数字仍来自修复前的代码；
+`tests/test_utils.py` 未在本机运行（缺 `wfdb`）。
+
 ### 版本控制操作
 
 1. 在 `main` 上提交 `README.md` 和 `CHANGELOG.md`，提交信息为 `Rewrite README with thesis results and usage`
 2. 推送到 `origin/main`
+3. 在 `main` 上提交 [20]–[23]，提交信息为 `Convert CPSC2018 signals to mV in transfer evaluation`，并推送到 `origin/main`
 
 ---
 
